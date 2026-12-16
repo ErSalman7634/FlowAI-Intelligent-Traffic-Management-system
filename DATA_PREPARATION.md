@@ -38,3 +38,24 @@ The evaluator uses a chronological holdout based on target timestamps, reports M
 - The built-in dashboard coordinates and road capacity values are illustrative, not calibrated PeMS metadata.
 - PeMS stations are not interchangeable with Patna road segments. Do not label California measurements as Patna traffic.
 - The traffic-light simulator remains a toy simulation and is not a real signal-control system.
+
+
+## Reproducible real-data benchmark: PeMS08
+
+The repository includes a workflow that downloads the public PeMS08 benchmark, converts it, and evaluates FlowAI on a chronological holdout:
+
+- Source dataset: [ASTGNN PeMS08 NPZ](https://github.com/guoshnBJTU/ASTGNN/tree/main/data/PEMS08)
+- Benchmark description: 5-minute Caltrans PeMS measurements with flow, occupancy, and speed channels; see the published dataset descriptions and source repository.
+- The workflow uses the first 14 days and eight sensor series to keep CI resource use bounded.
+- Three 5-minute readings are aggregated into one 15-minute record: flow is summed, occupancy is averaged and converted from fraction to percent, and speed is flow-weighted and converted from mph to km/h.
+- The evaluation uses the final chronological portion as a holdout and compares Random Forest forecasts with a last-value baseline.
+
+Run locally:
+
+```bash
+curl -L https://raw.githubusercontent.com/guoshnBJTU/ASTGNN/main/data/PEMS08/PEMS08.npz -o PEMS08.npz
+python tools/prepare_pems_npz.py --input PEMS08.npz --output pems08_15min.csv --sensors 8 --days 14
+python tools/evaluate_real_data.py --csv pems08_15min.csv
+```
+
+This is a California benchmark from 2016, not live Patna traffic. The selected benchmark sensor IDs have no verified map coordinates or calibrated capacity values in this project, so FlowAI deliberately does not assign them demo coordinates or congestion classes.
