@@ -92,7 +92,7 @@ A possible public-data source is [Caltrans PeMS](https://pems.dot.ca.gov/); acce
 
 ## How the forecasting workflow works
 
-The application builds time, day-of-week, and recent traffic lag features for each road. Random Forest regression models estimate vehicle counts one and two 15-minute intervals ahead. The code uses an earlier-time training partition and a later-time hold-out partition.
+The application builds time, day-of-week, and recent traffic lag features for each road. Random Forest and Extra Trees regressors are compared on a chronological validation slice within the training period; the selected tree ensemble estimates vehicle counts one and two 15-minute intervals ahead. Current observed vehicle count, speed, occupancy, time features, and recent lags are used as predictors. The code uses an earlier-time training partition and a later-time hold-out partition.
 
 The evaluation tab reports MAE, RMSE, and R² for the held-out observations. Results depend on the input data and should be reported with the dataset source, date range, interval, road coverage, and preprocessing details.
 
