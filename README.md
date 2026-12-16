@@ -1,50 +1,122 @@
-# FlowAI — HS25 AI-Based Traffic Congestion Management
+# FlowAI — Intelligent Traffic Management
 
-A hackathon-ready Streamlit prototype covering 15/30-minute traffic forecasting, hotspot detection, intervention recommendations, a map dashboard, before/after queue simulation, and chronological hold-out evaluation.
+FlowAI is a **Streamlit-based demonstration prototype** for short-term traffic forecasting and congestion analysis. It explores 15- and 30-minute vehicle-count forecasts, hotspot identification, intervention suggestions, a map dashboard, and a simplified queue simulation.
+
+> **Important:** This project is a prototype for learning and demonstration. Its built-in data is synthetic, map points are illustrative Patna-area coordinates, and its queue simulation is not a validated traffic-engineering model. Do not connect it to public traffic signals or use its outputs as operational traffic-control instructions.
+
+## Features
+
+- Synthetic traffic-data generator for an immediately runnable demo
+- CSV upload for appropriately prepared traffic observations
+- Random Forest forecasting for 15- and 30-minute horizons
+- Congestion index and hotspot summaries
+- Interactive map and charts
+- Simplified fixed-time versus adaptive queue simulation
+- Chronological hold-out evaluation using MAE, RMSE, and R²
+
+## Technology stack
+
+- Python 3.10+
+- Streamlit
+- Pandas and NumPy
+- Scikit-learn
+- Plotly
+
+## Repository contents
+
+| File | Purpose |
+|---|---|
+| `app_fixed.py` | Streamlit application |
+| `requirements.txt` | Python dependencies |
+| `DATA_PREPARATION.md` | CSV schema, data provenance, and quality checks |
+| `DEMO_SCRIPT.md` | Suggested demonstration flow |
+| `PRESENTATION_OUTLINE.md` | Presentation structure |
 
 ## Run locally
-1. Install Python 3.10 or newer.
-2. Open a terminal in this folder.
-3. Create and activate a virtual environment (recommended).
-4. Install dependencies:
-   `pip install -r requirements.txt`
-5. Start:
-   `streamlit run app.py`
+
+Clone the repository:
+
+```bash
+git clone https://github.com/ErSalman7634/FlowAI-Intelligent-Traffic-Management-system.git
+cd FlowAI-Intelligent-Traffic-Management-system
+```
+
+Create and activate a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+Windows:
+
+```powershell
+.venv\Scripts\activate
+```
+
+macOS/Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies and launch the actual application file:
+
+```bash
+python -m pip install -r requirements.txt
+streamlit run app_fixed.py
+```
+
+**Launch note:** The application in this repository is named `app_fixed.py`. Use that filename in the Streamlit command.
 
 ## Dataset options
-- The app includes a clearly labelled synthetic dataset generator so the demo works immediately.
-- To use public data, prepare a CSV with columns:
-  `timestamp,road,vehicles,speed_kmh,occupancy_pct`
-- Upload it in the sidebar. Use 15-minute intervals per road for the intended horizon semantics.
-- Potential public source: Caltrans PeMS (registration/access terms may apply). Download a permitted detector-station extract, aggregate to 15-minute intervals, map detector IDs to road names, and derive vehicle count, mean speed and occupancy. Keep the original source and license/terms with your submission.
-- Do not claim the included synthetic dataset is public or real-world data.
 
-## What the model predicts
-For each road, Random Forest models predict vehicle counts one and two 15-minute intervals ahead. Features include time-of-day, day-of-week, and recent vehicle/speed/occupancy lags. Data is split chronologically (first 80% for training, later 20% for testing), avoiding random time leakage.
+### Built-in synthetic data
 
-## Map
-The built-in map uses illustrative Patna-area coordinates for a demo network. These are not verified road-segment locations. Replace them with surveyed/verified coordinates for the actual city and network before claiming geographic accuracy.
+The app generates synthetic traffic observations so the dashboard can be explored without an external dataset. Synthetic values are for demonstration only and must not be described as measured traffic.
 
-## Simulation
-The fixed-time and adaptive scenarios use the same random arrival seed. The adaptive toy controller allocates illustrative green-time shares according to current queue estimates with a minimum share to avoid starvation. The simulation is intentionally simplified and is for demonstration only. It is not a validated traffic-engineering model and must not be connected to public signals.
+### Upload a CSV
 
-## Evaluation and honest reporting
-Report MAE, RMSE and R² for each horizon on the chronological hold-out set. Record dataset source, dates, interval, roads, missing-data handling and split. Do not invent accuracy or real-world delay-reduction claims. The delay reduction displayed is only the output of this toy simulation.
+The uploaded CSV should contain these columns:
 
-## Suggested 24-hour build plan
-- Hours 0–2: environment setup, dataset schema, run baseline app.
-- Hours 2–6: public data preparation or synthetic baseline; validate timestamps and intervals.
-- Hours 6–10: train/evaluate forecast models; inspect errors.
-- Hours 10–14: map, hotspots and recommendation rules.
-- Hours 14–18: simulation and before/after charts.
-- Hours 18–21: test upload path, edge cases and demo flow.
-- Hours 21–24: slides, report, demo recording and rehearsal.
+| Column | Description |
+|---|---|
+| `timestamp` | Observation date and time |
+| `road` | Stable road-segment name or identifier |
+| `vehicles` | Vehicle count for the interval |
+| `speed_kmh` | Mean speed in km/h |
+| `occupancy_pct` | Detector occupancy from 0 to 100 |
+
+Use consistent 15-minute observations for each road. See [DATA_PREPARATION.md](DATA_PREPARATION.md) for preparation guidance and data-quality checks.
+
+A possible public-data source is [Caltrans PeMS](https://pems.dot.ca.gov/); access and use are subject to its terms. The repository does not include PeMS data.
+
+## How the forecasting workflow works
+
+The application builds time, day-of-week, and recent traffic lag features for each road. Random Forest regression models estimate vehicle counts one and two 15-minute intervals ahead. The code uses an earlier-time training partition and a later-time hold-out partition.
+
+The evaluation tab reports MAE, RMSE, and R² for the held-out observations. Results depend on the input data and should be reported with the dataset source, date range, interval, road coverage, and preprocessing details.
+
+## Map and simulation limitations
+
+- Map coordinates are illustrative demo points, not verified road-segment locations.
+- Road capacity values are assumptions used by the prototype.
+- The adaptive queue controller is a simplified toy simulation with illustrative service rates.
+- Any displayed difference between fixed-time and adaptive scenarios is a simulation output, not a measured real-world improvement.
+- Recommendations are informational demo outputs, not instructions for live infrastructure.
+
+## Suggested next steps
+
+1. Validate the upload path with a documented, permitted real-world dataset.
+2. Add explicit duplicate-timestamp and interval-consistency checks.
+3. Compare forecasting baselines and retain reproducible evaluation results.
+4. Replace illustrative map coordinates and capacity assumptions with verified, sourced values before making geographic or operational claims.
+5. Add automated tests for data preparation, forecasting, and CSV validation.
 
 ## Demo flow
-1. Launch app with synthetic data.
-2. Show current traffic map.
-3. Switch map to 15-minute and 30-minute forecasts.
-4. Show predicted hotspots and recommendation panel.
-5. Run fixed-time vs adaptive simulation.
-6. Explain the chronological hold-out metrics and limitations.
-7. Upload a real public dataset extract if prepared.
+
+1. Launch the app with synthetic data.
+2. Explore the current traffic map.
+3. Compare the 15- and 30-minute forecasts.
+4. Review predicted hotspots and intervention suggestions.
+5. Run the comparative queue simulation.
+6. Explain the hold-out metrics and the limitations above.
