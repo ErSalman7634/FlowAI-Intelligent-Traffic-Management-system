@@ -3,8 +3,6 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 st.set_page_config(page_title="FlowAI | HS25", page_icon="🚦", layout="wide")
 st.markdown("""
@@ -46,8 +44,6 @@ if upload is not None:
     raw["road"]=raw["road"].astype("string").str.strip()
     for col in ["vehicles","speed_kmh","occupancy_pct"]:
         raw[col]=pd.to_numeric(raw[col],errors="coerce")
-    raw=raw.dropna(subset=["timestamp","road","vehicles","speed_kmh","occupancy_pct"])
-    raw=raw[raw["road"].ne("")]
     try:
         raw=validate_traffic_data(raw, require_min_rows=1)
     except ValueError as e:
