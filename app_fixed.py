@@ -150,6 +150,8 @@ with tab4:
     for h,m in metrics.items():
         rows.append({
             "Forecast horizon": f"{h} minutes",
+            "Selected model": m["selected_model"],
+            "Validation MAE": round(m["validation_MAE"], 2),
             "Model MAE": round(m["MAE"], 2),
             "Last-value baseline MAE": round(m["Baseline_MAE"], 2),
             "Model RMSE": round(m["RMSE"], 2),
