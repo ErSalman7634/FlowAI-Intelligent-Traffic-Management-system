@@ -10,6 +10,11 @@ SOURCE = Path(__file__).resolve().parents[1] / "app_fixed.py"
 tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
 wanted = {"make_synthetic", "prepare", "train_model", "latest_features", "forecast", "simulate"}
 nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
+roads_node = next(
+    node for node in tree.body
+    if isinstance(node, ast.Assign)
+    and any(isinstance(t, ast.Name) and t.id == "ROADS" for t in node.targets)
+)
 capacity_node = next(
     node for node in tree.body
     if isinstance(node, ast.Assign)
@@ -23,7 +28,7 @@ namespace = {
                  "vehicles_lag1", "vehicles_lag2", "vehicles_lag3",
                  "speed_lag1", "occupancy_lag1"],
 }
-exec(compile(ast.Module(body=[capacity_node, *nodes], type_ignores=[]), str(SOURCE), "exec"), namespace)
+exec(compile(ast.Module(body=[roads_node, capacity_node, *nodes], type_ignores=[]), str(SOURCE), "exec"), namespace)
 
 
 def test_synthetic_data_prepares_and_trains():
