@@ -100,6 +100,21 @@ class TrafficDataValidationTests(unittest.TestCase):
             self.assertAlmostEqual(converted.loc[0, "speed_kmh"], 80.4672, places=3)
             self.assertAlmostEqual(converted.loc[0, "occupancy_pct"], 25.0)
 
+
+    def test_pems08_npz_converts_to_real_schema(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "pems08.npz"
+            values = np.zeros((6, 2, 3), dtype=float)
+            values[:, :, 0] = 10
+            values[:, :, 1] = 0.25
+            values[:, :, 2] = 50
+            np.savez_compressed(source, data=values)
+            converted = convert_pems_npz(source, sensors=2, days=1)
+            self.assertEqual(len(converted), 4)
+            self.assertEqual(converted.loc[0, "vehicles"], 30)
+            self.assertAlmostEqual(converted.loc[0, "speed_kmh"], 80.4672, places=3)
+            self.assertAlmostEqual(converted.loc[0, "occupancy_pct"], 25.0)
+
     def test_synthetic_data_passes_validation(self):
         data = make_synthetic(days=7)
         self.assertEqual(len(validate_traffic_data(data)), len(data))
