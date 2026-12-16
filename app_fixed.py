@@ -15,123 +15,9 @@ div[data-testid="stAlert"] {border-radius:10px;}
 </style>
 """, unsafe_allow_html=True)
 
-ROADS=["North Gate","South Avenue","East Market","West Bypass","Central Junction","River Road"]
-COORDS={
- "North Gate":(25.620,85.145),"South Avenue":(25.595,85.145),
- "East Market":(25.608,85.170),"West Bypass":(25.608,85.120),
- "Central Junction":(25.608,85.145),"River Road":(25.625,85.165)
-}
-FEATURES=["road_id","hour","minute","dayofweek","is_weekend","vehicles_lag1","vehicles_lag2","vehicles_lag3","speed_lag1","occupancy_lag1"]
-
-def make_synthetic(days=21, seed=42):
-    rng=np.random.default_rng(seed)
-    rows=[]
-    start=pd.Timestamp("2026-01-01 00:00")
-    for rid, road in enumerate(ROADS):
-        base=rng.uniform(18,42)
-        for t in pd.date_range(start, periods=days*24*4, freq="15min"):
-            h=t.hour+t.minute/60
-            rush=1.0+1.05*np.exp(-((h-8.5)/1.8)**2)+1.25*np.exp(-((h-18.0)/2.2)**2)
-            weekend=0.78 if t.dayofweek>=5 else 1.0
-            wave=1+0.12*np.sin((t.dayofyear+rid)*0.7)
-            vehicles=max(1, int(base*rush*weekend*wave+rng.normal(0,5)))
-            capacity=[65,60,55,75,70,50][rid]
-            occupancy=float(np.clip(vehicles/capacity*100+rng.normal(0,4),3,100))
-            speed=float(np.clip(58-0.48*occupancy+rng.normal(0,3),5,65))
-            rows.append([t,road,vehicles,speed,occupancy])
-    return pd.DataFrame(rows,columns=["timestamp","road","vehicles","speed_kmh","occupancy_pct"])
-
-def prepare(df):
-    d=df.copy()
-    d["timestamp"]=pd.to_datetime(d["timestamp"])
-    d=d.sort_values(["road","timestamp"]).reset_index(drop=True)
-    d["road_id"]=pd.Categorical(d["road"],categories=sorted(d["road"].unique())).codes
-    d["hour"]=d.timestamp.dt.hour
-    d["minute"]=d.timestamp.dt.minute
-    d["dayofweek"]=d.timestamp.dt.dayofweek
-    d["is_weekend"]=(d.dayofweek>=5).astype(int)
-    for lag in [1,2,3]:
-        d[f"vehicles_lag{lag}"]=d.groupby("road")["vehicles"].shift(lag)
-    d["speed_lag1"]=d.groupby("road")["speed_kmh"].shift(1)
-    d["occupancy_lag1"]=d.groupby("road")["occupancy_pct"].shift(1)
-    d=d.dropna().reset_index(drop=True)
-    return d
-
-def train_model(raw):
-    d=prepare(raw)
-    # Predict 15 minutes ahead: target is next row for each road (15-min sampling).
-    d["target15"]=d.groupby("road")["vehicles"].shift(-1)
-    # 30-minute target is two intervals ahead.
-    d["target30"]=d.groupby("road")["vehicles"].shift(-2)
-    d=d.dropna().copy()
-    # Chronological split per complete timestamp: avoid random leakage.
-    times=sorted(d.timestamp.unique())
-    if len(times) < 2:
-        raise ValueError("At least two distinct timestamps are required after creating lag/forecast features.")
-    split_index=max(1, min(len(times)-1, int(len(times)*0.8)))
-    cutoff=times[split_index]
-    tr=d[d.timestamp<cutoff]
-    te=d[d.timestamp>=cutoff]
-    if tr.empty or te.empty:
-        raise ValueError("Not enough time points for a chronological 80/20 train/test split.")
-    models={}; metrics={}
-    for horizon in [15,30]:
-        m=RandomForestRegressor(n_estimators=160,max_depth=12,min_samples_leaf=2,random_state=42,n_jobs=-1)
-        m.fit(tr[FEATURES],tr[f"target{horizon}"])
-        pred=m.predict(te[FEATURES])
-        metrics[horizon]={"MAE":mean_absolute_error(te[f"target{horizon}"],pred),
-                          "RMSE":mean_squared_error(te[f"target{horizon}"],pred)**0.5,
-                          "R2":r2_score(te[f"target{horizon}"],pred) if len(te) > 1 else float("nan")}
-        models[horizon]=m
-    return models,metrics,d,cutoff
-
-def latest_features(raw):
-    d=prepare(raw)
-    out=[]
-    for road,g in d.groupby("road"):
-        x=g.iloc[-1][FEATURES].to_frame().T
-        out.append((road,x))
-    return out
-
-def forecast(raw, models, horizon):
-    result=[]
-    for road,x in latest_features(raw):
-        value=max(0,float(models[horizon].predict(x)[0]))
-        capacity=CAPACITY.get(road,65)
-        congestion=np.clip(value/capacity*100,0,150)
-        status="High" if congestion>=75 else ("Moderate" if congestion>=45 else "Low")
-        result.append({"Road":road,"Predicted vehicles":round(value,1),"Capacity":capacity,
-                       "Congestion index (%)":round(float(congestion),1),"Status":status})
-    return pd.DataFrame(result)
-
-CAPACITY={"North Gate":65,"South Avenue":60,"East Market":55,"West Bypass":75,"Central Junction":70,"River Road":50}
-
-def simulate(counts, seed=7, duration=60, adaptive=True):
-    """Toy queue simulation. Counts are vehicles arriving per 15-min interval.
-    Each lane gets a bounded green share; this is a comparative demo, not field control."""
-    rng=np.random.default_rng(seed)
-    roads=list(counts)
-    q={r:0.0 for r in roads}
-    total_delay=0.0; total_served=0; trace=[]
-    for minute in range(duration):
-        for r in roads:
-            # Convert 15-min forecast into per-minute arrivals, with small stochastic variation.
-            arrivals=max(0,rng.poisson(max(0,counts[r]/15)))
-            q[r]+=arrivals
-        if adaptive:
-            # Allocate a fixed 45-second cycle proportionally to current queue,
-            # with a minimum share to avoid starvation.
-            weights=np.array([q[r]+3 for r in roads],dtype=float)
-            shares=0.15/len(roads)+0.85*weights/weights.sum()
-        else:
-            shares=np.ones(len(roads))/len(roads)
-        for i,r in enumerate(roads):
-            service=shares[i]*45*0.55 # illustrative discharge capacity
-            served=min(q[r],service)
-            q[r]-=served; total_served+=served
-            total_delay+=q[r]
-        trace.append({"Minute":minute+1,"Total queued vehicles":sum(q.values()),"Cumulative delay (veh-min)":total_delay})
-    return {"delay":total_delay,"served":total_served,"remaining":sum(q.values()),"trace":pd.DataFrame(trace)}
+from flowai_core import (ROADS, COORDS, CAPACITY, FEATURES, make_synthetic,
+                         prepare, train_model, latest_features, forecast,
+                         simulate, validate_traffic_data)
 
 st.title("🚦 FlowAI — AI-Based Traffic Congestion Management")
 st.caption("HS25 · Smart City & IoT | 15–30 minute forecasting · hotspot detection · intervention simulation")
@@ -162,8 +48,11 @@ if upload is not None:
         raw[col]=pd.to_numeric(raw[col],errors="coerce")
     raw=raw.dropna(subset=["timestamp","road","vehicles","speed_kmh","occupancy_pct"])
     raw=raw[raw["road"].ne("")]
-    raw=raw.replace([np.inf,-np.inf],np.nan).dropna()
-    raw=raw.sort_values(["road","timestamp"]).reset_index(drop=True)
+    try:
+        raw=validate_traffic_data(raw, require_min_rows=1)
+    except ValueError as e:
+        st.error(f"Invalid traffic dataset: {e}")
+        st.stop()
     source="Uploaded public/open dataset"
 else:
     raw=make_synthetic(days,seed)
