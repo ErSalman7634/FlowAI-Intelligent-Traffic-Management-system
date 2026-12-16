@@ -169,9 +169,16 @@ with tab4:
     st.subheader("Held-out model evaluation")
     rows=[]
     for h,m in metrics.items():
-        rows.append({"Forecast horizon":f"{h} minutes","MAE (vehicles)":round(m["MAE"],2),"RMSE (vehicles)":round(m["RMSE"],2),"R²":round(m["R2"],3)})
+        rows.append({
+            "Forecast horizon": f"{h} minutes",
+            "Model MAE": round(m["MAE"], 2),
+            "Last-value baseline MAE": round(m["Baseline_MAE"], 2),
+            "Model RMSE": round(m["RMSE"], 2),
+            "Last-value baseline RMSE": round(m["Baseline_RMSE"], 2),
+            "Model R²": round(m["R2"], 3),
+        })
     st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True)
-    st.caption(f"Chronological hold-out begins at {cutoff}. Training uses earlier timestamps; evaluation uses later timestamps.")
+    st.caption(f"Chronological holdout uses target timestamps from {cutoff} onward. Model metrics are compared with a simple last-observation baseline.")
     st.markdown("**Important interpretation**")
     st.write("MAE and RMSE are in vehicles per road/time interval. R² can be negative if the model performs worse than predicting the evaluation-set mean. For a fair public-dataset result, use consistent 15-minute intervals and report the dataset name, dates, road coverage and preprocessing.")
     imp=pd.Series(models[15].feature_importances_,index=FEATURES).sort_values()
