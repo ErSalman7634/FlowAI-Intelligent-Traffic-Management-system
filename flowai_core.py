@@ -136,11 +136,15 @@ def forecast(raw, models, horizon):
     result = []
     for road, features in latest_features(raw):
         value = max(0, float(models[horizon].predict(features)[0]))
-        capacity = CAPACITY.get(road, 65)
-        congestion = np.clip(value / capacity * 100, 0, 150)
-        status = "High" if congestion >= 75 else ("Moderate" if congestion >= 45 else "Low")
+        capacity = CAPACITY.get(road)
+        if capacity is None:
+            congestion, status = np.nan, "Uncalibrated"
+        else:
+            congestion = np.clip(value / capacity * 100, 0, 150)
+            status = "High" if congestion >= 75 else ("Moderate" if congestion >= 45 else "Low")
         result.append({"Road": road, "Predicted vehicles": round(value, 1),
-                       "Capacity": capacity, "Congestion index (%)": round(float(congestion), 1),
+                       "Capacity": capacity,
+                       "Congestion index (%)": round(float(congestion), 1) if np.isfinite(congestion) else np.nan,
                        "Status": status})
     return pd.DataFrame(result)
 
