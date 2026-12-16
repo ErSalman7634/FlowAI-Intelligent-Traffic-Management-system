@@ -36,7 +36,7 @@ The evaluator uses a chronological holdout based on target timestamps, reports M
 
 ### Recorded benchmark result
 
-A completed GitHub Actions evaluation used 10,752 rows from eight PeMS08 sensors over 14 days. The chronological holdout began on 2016-07-12 04:30 and contained 2,152 test rows for the 15-minute horizon and 2,160 for the 30-minute horizon.
+A completed GitHub Actions evaluation used 10,752 rows from eight PeMS08 sensors over 14 days. ExtraTrees was selected for both horizons using a training-only chronological validation slice (validation MAE 44.741 for 15 minutes and 53.445 for 30 minutes). The final chronological holdout began on 2016-07-12 04:30 and contained 2,152 test rows for the 15-minute horizon and 2,160 for the 30-minute horizon.
 
 | Horizon | Model MAE | Baseline MAE | MAE improvement | Model RMSE | Baseline RMSE | RMSE improvement | R² |
 |---|---:|---:|---:|---:|---:|---:|---:|
