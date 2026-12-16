@@ -37,7 +37,9 @@ jobs:
       - name: Convert real PeMS08 data to FlowAI format
         run: python tools/prepare_pems_npz.py --input data/PEMS08.npz --output data/pems08_15min.csv --sensors 8 --days 14
       - name: Run independent chronological forecast evaluation
-        run: python tools/evaluate_real_data.py --csv data/pems08_15min.csv | tee pems08-evaluation.txt
+        run: |
+          python tools/evaluate_real_data.py --csv data/pems08_15min.csv > pems08-evaluation.txt 2>&1
+          cat pems08-evaluation.txt
       - name: Save evaluation report
         uses: actions/upload-artifact@v4
         with:
