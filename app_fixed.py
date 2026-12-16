@@ -87,41 +87,24 @@ with tab1:
         f=forecast(raw,models,15 if horizon=="15 minutes" else 30)
         mapdf=f.rename(columns={"Road":"road","Predicted vehicles":"vehicles"}).copy()
         mapdf["speed_kmh"]=np.nan; mapdf["occupancy_pct"]=mapdf["Congestion index (%)"]
-    mapdf["lat"]=mapdf.road.map(lambda r:COORDS.get(r,(25.608,85.145))[0])
-    mapdf["lon"]=mapdf.road.map(lambda r:COORDS.get(r,(25.608,85.145))[1])
-    mapdf["Status"]=pd.cut(mapdf["Congestion index (%)"],[-1,45,75,200],labels=["Low","Moderate","High"]).astype(str)
-    fig = px.scatter_map(
-    mapdf,
-    lat="lat",
-    lon="lon",
-    color="Status",
-    size="Congestion index (%)",
-    hover_name="road",
-    hover_data={
-        "vehicles": True,
-        "Congestion index (%)": True,
-        "lat": False,
-        "lon": False
-    },
-    color_discrete_map={
-        "Low": "#22c55e",
-        "Moderate": "#f59e0b",
-        "High": "#ef4444"
-    },
-    zoom=12,
-    center={"lat": 25.608, "lon": 85.145},
-    map_style="open-street-map",
-    height=520
-)
-fig.update_layout(
-    margin={"r": 0, "t": 0, "l": 0, "b": 0}
-)
-st.plotly_chart(fig, use_container_width=True)
-
-st.caption(
-    "Map coordinates are illustrative Patna-area demo points. "
-    "Replace them with verified coordinates before real deployment."
-)
+    unmapped = sorted(set(mapdf["road"]) - set(COORDS))
+    if unmapped:
+        st.warning("Map is hidden because this dataset contains road/station IDs without verified coordinates. Add verified coordinates before mapping real locations.")
+    else:
+        mapdf["lat"]=mapdf.road.map(lambda r:COORDS[r][0])
+        mapdf["lon"]=mapdf.road.map(lambda r:COORDS[r][1])
+        mapdf["Status"]=pd.cut(mapdf["Congestion index (%)"],[-1,45,75,200],labels=["Low","Moderate","High"]).astype(str)
+        fig = px.scatter_map(
+            mapdf, lat="lat", lon="lon", color="Status",
+            size="Congestion index (%)", hover_name="road",
+            hover_data={"vehicles": True, "Congestion index (%)": True, "lat": False, "lon": False},
+            color_discrete_map={"Low": "#22c55e", "Moderate": "#f59e0b", "High": "#ef4444"},
+            zoom=12, center={"lat": 25.608, "lon": 85.145},
+            map_style="open-street-map", height=520
+        )
+        fig.update_layout(margin={"r": 0, "t": 0, "l": 0, "b": 0})
+        st.plotly_chart(fig, use_container_width=True)
+        st.caption("Coordinates are configured demo points. Verify and replace them with source station coordinates before deployment.")
 with tab2:
     st.subheader("15–30 minute congestion forecast")
     f15=forecast(raw,models,15); f30=forecast(raw,models,30)
