@@ -15,6 +15,7 @@ COORDS = {
 CAPACITY = {"North Gate": 65, "South Avenue": 60, "East Market": 55,
             "West Bypass": 75, "Central Junction": 70, "River Road": 50}
 FEATURES = ["road_id", "hour", "minute", "dayofweek", "is_weekend",
+            "vehicles_current", "speed_current", "occupancy_current",
             "vehicles_lag1", "vehicles_lag2", "vehicles_lag3",
             "speed_lag1", "occupancy_lag1"]
 REQUIRED_COLUMNS = {"timestamp", "road", "vehicles", "speed_kmh", "occupancy_pct"}
@@ -79,6 +80,9 @@ def prepare(raw):
     d["minute"] = d.timestamp.dt.minute
     d["dayofweek"] = d.timestamp.dt.day_of_week
     d["is_weekend"] = (d.dayofweek >= 5).astype(int)
+    d["vehicles_current"] = d["vehicles"]
+    d["speed_current"] = d["speed_kmh"]
+    d["occupancy_current"] = d["occupancy_pct"]
     for lag in [1, 2, 3]:
         d[f"vehicles_lag{lag}"] = d.groupby("road")["vehicles"].shift(lag)
     d["speed_lag1"] = d.groupby("road")["speed_kmh"].shift(1)
