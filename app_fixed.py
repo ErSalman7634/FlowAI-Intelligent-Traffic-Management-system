@@ -82,7 +82,7 @@ with tab1:
     if horizon=="Current observed":
         current=raw.sort_values("timestamp").groupby("road").tail(1)
         mapdf=current[["road","vehicles","speed_kmh","occupancy_pct"]].copy()
-        mapdf["Congestion index (%)"]=mapdf.apply(lambda x: min(150,x.vehicles/CAPACITY.get(x.road,65)*100),axis=1)
+        mapdf["Congestion index (%)"]=mapdf.apply(lambda x: min(150,x.vehicles/CAPACITY[x.road]*100) if x.road in CAPACITY else np.nan,axis=1)
     else:
         f=forecast(raw,models,15 if horizon=="15 minutes" else 30)
         mapdf=f.rename(columns={"Road":"road","Predicted vehicles":"vehicles"}).copy()
