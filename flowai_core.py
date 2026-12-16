@@ -63,7 +63,7 @@ def make_synthetic(days=21, seed=42):
             h = t.hour + t.minute / 60
             rush = 1.0 + 1.05*np.exp(-((h-8.5)/1.8)**2) + 1.25*np.exp(-((h-18.0)/2.2)**2)
             weekend = 0.78 if t.dayofweek >= 5 else 1.0
-            wave = 1 + 0.12*np.sin((t.dayofyear+rid)*0.7)
+            wave = 1 + 0.12*np.sin((t.day_of_year+rid)*0.7)
             vehicles = max(1, int(base*rush*weekend*wave+rng.normal(0, 5)))
             capacity = [65, 60, 55, 75, 70, 50][rid]
             occupancy = float(np.clip(vehicles/capacity*100+rng.normal(0, 4), 3, 100))
@@ -77,7 +77,7 @@ def prepare(raw):
     d["road_id"] = pd.Categorical(d["road"], categories=sorted(d["road"].unique())).codes
     d["hour"] = d.timestamp.dt.hour
     d["minute"] = d.timestamp.dt.minute
-    d["dayofweek"] = d.timestamp.dt.dayofweek
+    d["dayofweek"] = d.timestamp.dt.day_of_week
     d["is_weekend"] = (d.dayofweek >= 5).astype(int)
     for lag in [1, 2, 3]:
         d[f"vehicles_lag{lag}"] = d.groupby("road")["vehicles"].shift(lag)
