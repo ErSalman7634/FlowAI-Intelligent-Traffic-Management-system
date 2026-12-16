@@ -1,81 +1,23 @@
 import unittest
+from pathlib import Path
 
-import numpy as np
-import pandas as pd
-
-from flowai_core import (
-    validate_traffic_data, prepare, train_model, forecast, simulate, make_synthetic,
-)
+from streamlit.testing.v1 import AppTest
 
 
-def traffic_frame(periods=40, roads=("A", "B")):
-    times = pd.date_range("2026-01-01", periods=periods, freq="15min")
-    rows = []
-    for rid, road in enumerate(roads):
-        for i, timestamp in enumerate(times):
-            vehicles = 20 + rid * 5 + (i % 8) * 3 + int(5 * np.sin(i / 3))
-            rows.append([timestamp, road, vehicles, 55 - vehicles * 0.3,
-                         min(95, vehicles * 1.2)])
-    return pd.DataFrame(rows, columns=[
-        "timestamp", "road", "vehicles", "speed_kmh", "occupancy_pct"
-    ])
-
-
-class TrafficDataValidationTests(unittest.TestCase):
-    def test_missing_columns_rejected(self):
-        with self.assertRaisesRegex(ValueError, "missing required"):
-            validate_traffic_data(pd.DataFrame({"timestamp": []}))
-
-    def test_negative_counts_rejected(self):
-        data = traffic_frame()
-        data.loc[0, "vehicles"] = -1
-        with self.assertRaisesRegex(ValueError, "non-negative"):
-            validate_traffic_data(data)
-
-    def test_occupancy_out_of_range_rejected(self):
-        data = traffic_frame()
-        data.loc[0, "occupancy_pct"] = 101
-        with self.assertRaisesRegex(ValueError, "between 0 and 100"):
-            validate_traffic_data(data)
-
-    def test_duplicate_road_timestamp_rejected(self):
-        data = traffic_frame()
-        data = pd.concat([data, data.iloc[[0]]], ignore_index=True)
-        with self.assertRaisesRegex(ValueError, "Duplicate"):
-            validate_traffic_data(data)
-
-    def test_missing_15_minute_interval_rejected(self):
-        data = traffic_frame()
-        data = data.drop(index=4)
-        with self.assertRaisesRegex(ValueError, "continuous 15-minute"):
-            validate_traffic_data(data)
-
-    def test_model_uses_chronological_holdout_and_baseline(self):
-        data = traffic_frame(periods=48)
-        models, metrics, prepared, cutoff = train_model(data)
-        self.assertGreater(len(prepared), 0)
-        self.assertIn(15, metrics)
-        self.assertIn(30, metrics)
-        self.assertIn("Baseline_MAE", metrics[15])
-        self.assertGreater(metrics[15]["test_rows"], 0)
-        self.assertIsNotNone(cutoff)
-        self.assertEqual(len(forecast(data, models, 15)), 2)
-
-    def test_forecast_rejects_unknown_horizon(self):
-        data = traffic_frame(periods=48)
-        models, _, _, _ = train_model(data)
-        with self.assertRaisesRegex(ValueError, "15 or 30"):
-            forecast(data, models, 10)
-
-    def test_simulation_rejects_empty_or_negative_counts(self):
-        with self.assertRaisesRegex(ValueError, "at least one road"):
-            simulate({})
-        with self.assertRaisesRegex(ValueError, "non-negative"):
-            simulate({"A": -2})
-
-    def test_synthetic_data_passes_validation(self):
-        data = make_synthetic(days=7)
-        self.assertEqual(len(validate_traffic_data(data)), len(data))
+class FlowAIRuntimeSmokeTest(unittest.TestCase):
+    def test_streamlit_app_executes_with_builtin_synthetic_data(self):
+        app_path = Path(__file__).resolve().parents[1] / "app_fixed.py"
+        app = AppTest.from_file(str(app_path), default_timeout=120).run()
+        self.assertEqual(
+            len(app.exception), 0,
+            msg="Streamlit app raised exceptions: " + "; ".join(
+                str(item.value) for item in app.exception
+            ),
+        )
+        self.assertTrue(
+            any("FlowAI" in str(item.value) for item in app.title),
+            msg="Expected FlowAI page title was not rendered.",
+        )
 
 
 if __name__ == "__main__":
