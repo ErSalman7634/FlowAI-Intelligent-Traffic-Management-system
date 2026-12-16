@@ -73,6 +73,31 @@ class TrafficDataValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-negative"):
             simulate({"A": -2})
 
+
+    def test_unknown_station_capacity_is_not_fabricated(self):
+        data = traffic_frame(periods=48, roads=("station-001",))
+        models, _, _, _ = train_model(data)
+        prediction = forecast(data, models, 15)
+        self.assertEqual(prediction.loc[0, "Status"], "Uncalibrated")
+        self.assertTrue(pd.isna(prediction.loc[0, "Congestion index (%)"]))
+
+    def test_pems_5min_data_converts_to_15min_without_fabrication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pems.csv"
+            rows = []
+            for station in [1001, 1002]:
+                for t in pd.date_range("2026-01-01", periods=6, freq="5min"):
+                    rows.append({
+                        "Timestamp": t, "Station": station, "Total Flow": 10,
+                        "Avg Occupancy": 0.25, "Avg Speed": 50,
+                    })
+            pd.DataFrame(rows).to_csv(path, index=False)
+            converted = convert_pems(path)
+            self.assertEqual(len(converted), 4)
+            self.assertEqual(converted.loc[0, "vehicles"], 30)
+            self.assertAlmostEqual(converted.loc[0, "speed_kmh"], 80.4672, places=3)
+            self.assertAlmostEqual(converted.loc[0, "occupancy_pct"], 25.0)
+
     def test_synthetic_data_passes_validation(self):
         data = make_synthetic(days=7)
         self.assertEqual(len(validate_traffic_data(data)), len(data))
