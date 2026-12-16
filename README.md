@@ -96,7 +96,14 @@ The application builds time, day-of-week, and recent traffic lag features for ea
 
 The evaluation tab reports MAE, RMSE, and R² for the held-out observations. Results depend on the input data and should be reported with the dataset source, date range, interval, road coverage, and preprocessing details.
 
-### PeMS import and independent evaluation\n\nA reproducible real-data workflow also downloads the public PeMS08 benchmark (California, 2016), converts its flow/occupancy/speed channels to 15-minute rows, and evaluates on a chronological holdout. It uses eight sensors and 14 days to keep the CI run bounded. See [DATA_PREPARATION.md](DATA_PREPARATION.md) for the exact method and source. This benchmark is not Patna traffic.\n\nFor a separate headered Caltrans PeMS 5-minute aggregate CSV, convert complete three-sample intervals to FlowAI's 15-minute schema:\n\n```bash\npython tools/prepare_pems.py --input pems_5min.csv --output pems_15min.csv\npython tools/evaluate_real_data.py --csv pems_15min.csv\n```\n\nThe converter sums five-minute flow, converts mph to km/h, and converts occupancy fractions to percent. Incomplete 15-minute buckets are dropped rather than imputed. A single recent PeMS snapshot is not enough for forecasting evaluation; use a continuous historical export covering multiple days.\n\n## Map and simulation limitations
+### PeMS import and independent evaluation\n\nA reproducible real-data workflow also downloads the public PeMS08 benchmark (California, 2016), converts its flow/occupancy/speed channels to 15-minute rows, and evaluates on a chronological holdout. It uses eight sensors and 14 days to keep the CI run bounded. See [DATA_PREPARATION.md](DATA_PREPARATION.md) for the exact method and source. This benchmark is not Patna traffic.\n\nFor a separate headered Caltrans PeMS 5-minute aggregate CSV, convert complete three-sample intervals to FlowAI's 15-minute schema:\n\n```bash\npython tools/prepare_pems.py --input pems_5min.csv --output pems_15min.csv\npython tools/evaluate_real_data.py --csv pems_15min.csv\n```\n\nThe converter sums five-minute flow, converts mph to km/h, and converts occupancy fractions to percent. Incomplete 15-minute buckets are dropped rather than imputed. A single recent PeMS snapshot is not enough for forecasting evaluation; use a continuous historical export covering multiple days.\n\n
+### Latest real-data benchmark result
+
+The PeMS08 benchmark workflow evaluated 10,752 rows from eight sensors over 14 days, using a chronological holdout. Compared with a last-observation baseline, the selected model reduced MAE by **20.7% at 15 minutes** and **34.9% at 30 minutes**. Full MAE/RMSE/R² results and the holdout date are recorded in [DATA_PREPARATION.md](DATA_PREPARATION.md).
+
+[View the PeMS08 real-data evaluation](https://github.com/ErSalman7634/FlowAI-Intelligent-Traffic-Management-system/actions/runs/49896027342).
+
+## Map and simulation limitations
 
 - Map coordinates are illustrative demo points, not verified road-segment locations.
 - Road capacity values are assumptions used by the prototype.
