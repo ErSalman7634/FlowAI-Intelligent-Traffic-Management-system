@@ -33,6 +33,20 @@ python tools/evaluate_real_data.py --csv path/to/pems_15min.csv
 
 The evaluator uses a chronological holdout based on target timestamps, reports MAE/RMSE/R² for both horizons, and compares the model with a last-observation baseline. If the model does not beat the baseline, report that honestly rather than claiming the model is useful.
 
+
+### Recorded benchmark result
+
+A completed GitHub Actions evaluation used 10,752 rows from eight PeMS08 sensors over 14 days. The chronological holdout began on 2016-07-12 04:30 and contained 2,152 test rows for the 15-minute horizon and 2,160 for the 30-minute horizon.
+
+| Horizon | Model MAE | Baseline MAE | MAE improvement | Model RMSE | Baseline RMSE | RMSE improvement | R² |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 15 min | 54.512 | 68.761 | 20.7% | 80.713 | 99.294 | 18.7% | 0.969 |
+| 30 min | 64.959 | 99.790 | 34.9% | 98.640 | 145.493 | 32.2% | 0.953 |
+
+The baseline is the last observed vehicle count. These metrics are from the selected model on this one benchmark subset; they are not a guarantee of performance on other regions, sensors, or dates. The data are historical California measurements, not Patna traffic.
+
+[View the real-data evaluation run](https://github.com/ErSalman7634/FlowAI-Intelligent-Traffic-Management-system/actions/runs/49896027342).
+
 ## Limitations
 
 - The built-in dashboard coordinates and road capacity values are illustrative, not calibrated PeMS metadata.
