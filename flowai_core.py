@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import ExtraTreesRegressor, RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 ROADS = ["North Gate", "South Avenue", "East Market", "West Bypass", "Central Junction", "River Road"]
@@ -104,10 +104,34 @@ def train_model(raw):
         test = d[target_time >= cutoff]
         if train.empty or test.empty:
             raise ValueError("Not enough observations on both sides of the chronological holdout.")
-        model = RandomForestRegressor(
-            n_estimators=160, max_depth=12, min_samples_leaf=2,
-            random_state=42, n_jobs=-1,
-        )
+        # Choose the estimator on a later slice of training data only.
+        # The final chronological test partition is never used for model selection.
+        train_times = sorted(train[f"target_time{horizon}"].unique())
+        validation_index = max(1, min(len(train_times)-1, int(len(train_times)*0.8)))
+        validation_cutoff = pd.Timestamp(train_times[validation_index])
+        fit_rows = train[train[f"target_time{horizon}"] < validation_cutoff]
+        validation_rows = train[train[f"target_time{horizon}"] >= validation_cutoff]
+        if fit_rows.empty or validation_rows.empty:
+            raise ValueError("Not enough training history for chronological model selection.")
+        candidates = {
+            "RandomForest": RandomForestRegressor(
+                n_estimators=160, max_depth=12, min_samples_leaf=2,
+                random_state=42, n_jobs=-1,
+            ),
+            "ExtraTrees": ExtraTreesRegressor(
+                n_estimators=200, min_samples_leaf=2, max_features=1.0,
+                random_state=42, n_jobs=-1,
+            ),
+        }
+        validation_scores = {}
+        for name, candidate in candidates.items():
+            candidate.fit(fit_rows[FEATURES], fit_rows[f"target{horizon}"])
+            candidate_prediction = candidate.predict(validation_rows[FEATURES])
+            validation_scores[name] = mean_absolute_error(
+                validation_rows[f"target{horizon}"], candidate_prediction
+            )
+        selected_name = min(validation_scores, key=validation_scores.get)
+        model = candidates[selected_name]
         model.fit(train[FEATURES], train[f"target{horizon}"])
         prediction = model.predict(test[FEATURES])
         actual = test[f"target{horizon}"]
@@ -118,6 +142,8 @@ def train_model(raw):
             "R2": r2_score(actual, prediction) if len(test) > 1 else float("nan"),
             "Baseline_MAE": mean_absolute_error(actual, baseline),
             "Baseline_RMSE": mean_squared_error(actual, baseline) ** 0.5,
+            "selected_model": selected_name,
+            "validation_MAE": validation_scores[selected_name],
             "test_rows": len(test),
         }
         models[horizon] = model
