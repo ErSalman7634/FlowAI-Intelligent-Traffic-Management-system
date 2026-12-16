@@ -62,6 +62,8 @@ class TrafficDataValidationTests(unittest.TestCase):
         self.assertIn(15, metrics)
         self.assertIn(30, metrics)
         self.assertIn("Baseline_MAE", metrics[15])
+        self.assertIn(metrics[15]["selected_model"], {"RandomForest", "ExtraTrees"})
+        self.assertGreaterEqual(metrics[15]["validation_MAE"], 0)
         self.assertGreater(metrics[15]["test_rows"], 0)
         self.assertIsNotNone(cutoff)
         self.assertEqual(len(forecast(data, models, 15)), 2)
