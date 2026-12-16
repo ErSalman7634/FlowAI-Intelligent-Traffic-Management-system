@@ -42,9 +42,31 @@ def make_synthetic(days=21, seed=42):
     return pd.DataFrame(rows,columns=["timestamp","road","vehicles","speed_kmh","occupancy_pct"])
 
 def prepare(df):
+    required={"timestamp","road","vehicles","speed_kmh","occupancy_pct"}
+    missing=required-set(df.columns)
+    if missing:
+        raise ValueError("Missing required columns: "+", ".join(sorted(missing)))
     d=df.copy()
-    d["timestamp"]=pd.to_datetime(d["timestamp"])
+    d["timestamp"]=pd.to_datetime(d["timestamp"],errors="coerce")
+    d["road"]=d["road"].astype("string").str.strip()
+    for col in ["vehicles","speed_kmh","occupancy_pct"]:
+        d[col]=pd.to_numeric(d[col],errors="coerce")
+    d=d.replace([np.inf,-np.inf],np.nan)
+    if d[list(required)].isna().any().any():
+        raise ValueError("Data contains missing or invalid required values.")
+    if d["road"].eq("").any():
+        raise ValueError("Road names cannot be blank.")
+    if (d["vehicles"]<0).any() or (d["speed_kmh"]<0).any():
+        raise ValueError("Vehicles and speed_kmh must be non-negative.")
+    if ((d["occupancy_pct"]<0)|(d["occupancy_pct"]>100)).any():
+        raise ValueError("occupancy_pct must be between 0 and 100.")
+    if d.duplicated(["road","timestamp"]).any():
+        raise ValueError("Duplicate road/timestamp rows found. Keep one observation per road per timestamp.")
     d=d.sort_values(["road","timestamp"]).reset_index(drop=True)
+    for road, group in d.groupby("road"):
+        gaps=group["timestamp"].diff().dropna()
+        if not gaps.eq(pd.Timedelta(minutes=15)).all():
+            raise ValueError(f"{road}: observations must be exactly 15 minutes apart with no gaps.")
     d["road_id"]=pd.Categorical(d["road"],categories=sorted(d["road"].unique())).codes
     d["hour"]=d.timestamp.dt.hour
     d["minute"]=d.timestamp.dt.minute
@@ -145,7 +167,7 @@ with st.sidebar:
     st.divider()
     st.write("Demo settings")
     sim_minutes=st.slider("Simulation duration (minutes)",30,120,60,15)
-    run=st.button("🔄 Rebuild model & refresh",use_container_width=True)
+    run=st.button("🔄 Train / refresh model",use_container_width=True)
 
 if upload is not None:
     try:
@@ -174,12 +196,27 @@ if raw.empty or raw["road"].nunique()<1 or len(raw)<80:
 if (raw.groupby("road").size() < 6).any():
     st.error("Each road needs at least 6 valid observations to create lag features and forecast targets.")
     st.stop()
-try:
-    models,metrics,prepared,cutoff=train_model(raw)
-except Exception as e:
-    st.error(f"Could not train model: {e}"); st.stop()
+dataset_key=str(pd.util.hash_pandas_object(raw, index=True).sum())+source
+needs_training=(st.session_state.get("flowai_dataset_key")!=dataset_key or
+                "flowai_models" not in st.session_state or run)
+if needs_training:
+    try:
+        with st.spinner("Training forecasting models..."):
+            models,metrics,prepared,cutoff=train_model(raw)
+        st.session_state["flowai_models"]=models
+        st.session_state["flowai_metrics"]=metrics
+        st.session_state["flowai_prepared"]=prepared
+        st.session_state["flowai_cutoff"]=cutoff
+        st.session_state["flowai_dataset_key"]=dataset_key
+    except Exception as e:
+        st.error(f"Could not train model: {e}"); st.stop()
+else:
+    models=st.session_state["flowai_models"]
+    metrics=st.session_state["flowai_metrics"]
+    prepared=st.session_state["flowai_prepared"]
+    cutoff=st.session_state["flowai_cutoff"]
 
-st.success(f"Model trained using {source} · {len(raw):,} observations · chronological 80/20 hold-out")
+st.success(f"Model ready using {source} · {len(raw):,} observations · chronological 80/20 hold-out")
 c1,c2,c3,c4=st.columns(4)
 c1.metric("Road segments",raw.road.nunique())
 c2.metric("Observations",f"{len(raw):,}")
