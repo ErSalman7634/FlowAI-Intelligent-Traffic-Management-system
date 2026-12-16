@@ -19,11 +19,17 @@ def main():
     print(f"Dataset: {args.csv.name}")
     print(f"Rows: {len(raw):,}; roads: {raw.road.nunique()}; holdout begins: {cutoff}")
     for horizon, values in metrics.items():
+        mae_skill = (1 - values["MAE"] / values["Baseline_MAE"]) * 100
+        rmse_skill = (1 - values["RMSE"] / values["Baseline_RMSE"]) * 100
         print(
-            f"{horizon} min | model MAE={values['MAE']:.3f} "
-            f"RMSE={values['RMSE']:.3f} R2={values['R2']:.3f} | "
-            f"last-value baseline MAE={values['Baseline_MAE']:.3f} "
-            f"RMSE={values['Baseline_RMSE']:.3f} | test rows={values['test_rows']}"
+            f"{horizon} min | selected={values['selected_model']} "
+            f"validation MAE={values['validation_MAE']:.3f} | "
+            f"model MAE={values['MAE']:.3f} RMSE={values['RMSE']:.3f} "
+            f"R2={values['R2']:.3f} | "
+            f"baseline MAE={values['Baseline_MAE']:.3f} "
+            f"RMSE={values['Baseline_RMSE']:.3f} | "
+            f"MAE skill={mae_skill:.1f}% RMSE skill={rmse_skill:.1f}% "
+            f"| test rows={values['test_rows']}"
         )
 
 
