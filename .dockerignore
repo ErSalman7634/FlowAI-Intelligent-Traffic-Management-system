@@ -1,0 +1,11 @@
+.git
+.venv
+__pycache__
+*.py[cod]
+.ipynb_checkpoints
+data/
+*.npz
+*.csv
+*.joblib
+*.pkl
+.streamlit/secrets.toml
