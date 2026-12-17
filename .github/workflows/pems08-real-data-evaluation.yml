@@ -41,7 +41,7 @@ jobs:
           python tools/evaluate_real_data.py --csv data/pems08_15min.csv > pems08-evaluation.txt 2>&1
           cat pems08-evaluation.txt
       - name: Save evaluation report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pems08-real-data-evaluation
           path: pems08-evaluation.txt
