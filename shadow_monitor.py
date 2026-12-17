@@ -88,6 +88,25 @@ def score_shadow_observations(
         raise ValueError("Forecast ledger missing columns: " + ", ".join(sorted(missing)))
     actuals = validate_traffic_data(actual_batch, require_min_rows=1)
     scored = ledger.copy()
+    if scored.empty:
+        raise ValueError("Forecast ledger is empty; record a forecast before scoring.")
+    if scored[["road", "horizon_minutes", "issued_at", "target_timestamp", "predicted_vehicles"]].isna().any().any():
+        raise ValueError("Forecast ledger contains missing required values.")
+    if not scored["horizon_minutes"].isin([15, 30]).all():
+        raise ValueError("Forecast ledger horizons must be 15 or 30 minutes.")
+    if (pd.to_numeric(scored["predicted_vehicles"], errors="coerce").isna()
+            | ~np.isfinite(pd.to_numeric(scored["predicted_vehicles"], errors="coerce"))
+            | (pd.to_numeric(scored["predicted_vehicles"], errors="coerce") < 0)).any():
+        raise ValueError("Forecast predictions must be finite, non-negative numbers.")
+    if scored.duplicated(["road", "horizon_minutes", "issued_at"]).any():
+        raise ValueError("Forecast ledger contains duplicate road/horizon/issue-time entries.")
+    # Normalize timestamps before matching so UTC-aware and naive CSV timestamps
+    # cannot trigger pandas timezone-comparison errors.
+    scored["target_timestamp"] = pd.to_datetime(scored["target_timestamp"], utc=True, errors="coerce")
+    if scored["target_timestamp"].isna().any():
+        raise ValueError("Forecast ledger contains invalid target timestamps.")
+    actuals["timestamp"] = pd.to_datetime(actuals["timestamp"], utc=True)
+    scored["issued_at"] = pd.to_datetime(scored["issued_at"], utc=True, errors="coerce")
     scored["actual_vehicles"] = np.nan
     scored["actual_timestamp"] = pd.NaT
     tolerance = pd.Timedelta(minutes=tolerance_minutes)
