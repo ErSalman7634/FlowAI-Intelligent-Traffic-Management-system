@@ -108,7 +108,7 @@ def score_shadow_observations(
     actuals["timestamp"] = pd.to_datetime(actuals["timestamp"], utc=True)
     scored["issued_at"] = pd.to_datetime(scored["issued_at"], utc=True, errors="coerce")
     scored["actual_vehicles"] = np.nan
-    scored["actual_timestamp"] = pd.NaT
+    scored["actual_timestamp"] = pd.Series(pd.NaT, index=scored.index, dtype="datetime64[ns, UTC]")
     tolerance = pd.Timedelta(minutes=tolerance_minutes)
 
     for index, prediction in scored.iterrows():
