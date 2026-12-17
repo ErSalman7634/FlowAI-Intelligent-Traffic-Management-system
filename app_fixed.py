@@ -31,6 +31,10 @@ with st.sidebar:
     sim_minutes=st.slider("Simulation duration (minutes)",30,120,60,15)
     run=st.button("🔄 Rebuild model & refresh",use_container_width=True)
 
+@st.cache_resource(show_spinner="Training traffic forecasting models...")
+def get_trained_model(data):
+    return train_model(data)
+
 if upload is not None:
     try:
         raw=pd.read_csv(upload)
@@ -60,7 +64,9 @@ if (raw.groupby("road").size() < 6).any():
     st.error("Each road needs at least 6 valid observations to create lag features and forecast targets.")
     st.stop()
 try:
-    models,metrics,prepared,cutoff=train_model(raw)
+    if run:
+        get_trained_model.clear()
+    models,metrics,prepared,cutoff=get_trained_model(raw)
 except Exception as e:
     st.error(f"Could not train model: {e}"); st.stop()
 
