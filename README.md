@@ -13,6 +13,7 @@ FlowAI is a **Streamlit-based demonstration prototype** for short-term traffic f
 - Interactive map and charts
 - Simplified fixed-time versus adaptive queue simulation
 - Chronological hold-out evaluation using MAE, RMSE, and R²
+- Manual shadow-mode forecast ledger, stale/future batch rejection, and forecast-versus-observation scoring
 
 ## Technology stack
 
@@ -102,6 +103,12 @@ The evaluation tab reports MAE, RMSE, and R² for the held-out observations. Res
 The PeMS08 benchmark workflow evaluated 10,752 rows from eight sensors over 14 days, using a chronological holdout. ExtraTrees was selected using training-only validation. Compared with a last-observation baseline, it reduced MAE by **20.7% at 15 minutes** and **34.9% at 30 minutes**, and RMSE by **18.7%** and **32.2%**, respectively. Full MAE/RMSE/R² results and the holdout date are recorded in [DATA_PREPARATION.md](DATA_PREPARATION.md).
 
 [View the PeMS08 real-data evaluation](https://github.com/ErSalman7634/FlowAI-Intelligent-Traffic-Management-system/actions/runs/49896285831).
+
+## Shadow-mode monitoring
+
+The **Shadow monitor** tab supports an observation-only validation loop: record 15-/30-minute forecast snapshots, upload later timestamped observation batches, reject stale or future-dated data, match observations to forecast targets within a two-minute tolerance, and report matched-count, MAE, RMSE, and mean bias. The forecast ledger can be exported as CSV. The ledger is held in the current Streamlit session; download it for retention between sessions.
+
+This is a manual shadow-validation workflow, not a live sensor integration. No authenticated roadside feed, durable central database, alert delivery, uptime monitoring, or traffic-signal control is configured. Before any real deployment, connect an authorized source adapter, persist events and forecasts, monitor data latency and model drift, calibrate each road/sensor, complete security and privacy review, and obtain traffic-operator approval. Keep predictions advisory until independently validated; do not automate signal changes from this prototype.
 
 ## Map and simulation limitations
 
