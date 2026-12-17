@@ -16,6 +16,8 @@ div[data-testid="stAlert"] {border-radius:10px;}
 from flowai_core import (ROADS, COORDS, CAPACITY, FEATURES, make_synthetic,
                          prepare, train_model, latest_features, forecast,
                          simulate, validate_traffic_data)
+from shadow_monitor import (make_shadow_forecasts, score_shadow_observations,
+                            validate_live_batch)
 
 st.title("🚦 FlowAI — AI-Based Traffic Congestion Management")
 st.caption("HS25 · Smart City & IoT | 15–30 minute forecasting · hotspot detection · intervention simulation")
@@ -77,7 +79,7 @@ c2.metric("Observations",f"{len(raw):,}")
 c3.metric("Forecast horizon","15 & 30 min")
 c4.metric("Training split","80% / 20%")
 
-tab1,tab2,tab3,tab4=st.tabs(["🗺️ City traffic map","🔮 Predictions & hotspots","🛠️ Interventions & simulation","📊 Model evaluation"])
+tab1,tab2,tab3,tab4,tab5=st.tabs(["🗺️ City traffic map","🔮 Predictions & hotspots","🛠️ Interventions & simulation","📊 Model evaluation","🛰️ Shadow monitor"])
 with tab1:
     st.subheader("Traffic network overview")
     horizon=st.radio("Map forecast",["Current observed","15 minutes","30 minutes"],horizontal=True,key="maph")
@@ -170,6 +172,58 @@ with tab4:
     st.write("MAE and RMSE are in vehicles per road/time interval. R² can be negative if the model performs worse than predicting the evaluation-set mean. For a fair public-dataset result, use consistent 15-minute intervals and report the dataset name, dates, road coverage and preprocessing.")
     imp=pd.Series(models[15].feature_importances_,index=FEATURES).sort_values()
     st.plotly_chart(px.bar(x=imp.values,y=imp.index,orientation="h",labels={"x":"Importance","y":"Feature"},title="15-minute model feature importance"),use_container_width=True)
+
+with tab5:
+    st.subheader("Shadow-mode forecast monitoring")
+    st.info("Shadow mode records forecasts and compares them with later uploaded observations. It does not control traffic signals or connect to a live roadside feed.")
+    if "flowai_shadow_ledger" not in st.session_state:
+        st.session_state.flowai_shadow_ledger = pd.DataFrame(
+            columns=["road", "horizon_minutes", "issued_at", "target_timestamp", "predicted_vehicles"]
+        )
+    st.markdown("**1. Record a forecast snapshot**")
+    st.caption("A snapshot uses each road's latest observation as its issue time and stores 15- and 30-minute targets.")
+    if st.button("Record current forecast snapshot", key="record_shadow_forecast"):
+        snapshot = make_shadow_forecasts(raw, models)
+        st.session_state.flowai_shadow_ledger = pd.concat(
+            [st.session_state.flowai_shadow_ledger, snapshot], ignore_index=True
+        ).drop_duplicates(
+            subset=["road", "horizon_minutes", "issued_at"], keep="last"
+        )
+        st.success(f"Recorded {len(snapshot)} forecast rows.")
+    ledger = st.session_state.flowai_shadow_ledger
+    st.metric("Forecasts awaiting / available for scoring", len(ledger))
+    if not ledger.empty:
+        st.dataframe(ledger.sort_values("target_timestamp", ascending=False),
+                     use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download forecast ledger CSV",
+            ledger.to_csv(index=False).encode("utf-8"),
+            file_name="flowai_shadow_forecast_ledger.csv",
+            mime="text/csv",
+        )
+    st.divider()
+    st.markdown("**2. Upload a later observation batch**")
+    st.caption("Upload CSV with timestamp, road, vehicles, speed_kmh and occupancy_pct. For this manual shadow workflow, keep each batch to the latest observation per road.")
+    actual_upload = st.file_uploader("Upload shadow observation batch", type=["csv"], key="shadow_actual_upload")
+    freshness_limit = st.number_input("Maximum observation age (minutes)", min_value=1, max_value=1440, value=30)
+    if actual_upload is not None and st.button("Validate batch and score forecasts", key="score_shadow_batch"):
+        try:
+            actual_batch = pd.read_csv(actual_upload)
+            actual_batch = validate_live_batch(
+                actual_batch, max_age_minutes=float(freshness_limit)
+            )
+            scored, summary = score_shadow_observations(ledger, actual_batch)
+            st.session_state.flowai_shadow_ledger = scored
+            matched_count = int(scored["actual_vehicles"].notna().sum())
+            st.success(f"Validated {len(actual_batch)} observations; matched {matched_count} forecast(s).")
+            if summary.empty:
+                st.warning("No forecast targets matched this batch within the 2-minute timestamp tolerance.")
+            else:
+                st.dataframe(summary, use_container_width=True, hide_index=True)
+            st.dataframe(scored, use_container_width=True, hide_index=True)
+        except Exception as e:
+            st.error(f"Shadow batch rejected or could not be scored: {e}")
+    st.warning("Deployment gate: before automated streaming, add an authenticated feed adapter, durable database, monitoring/alert delivery, source-specific calibration, and an operator-approved safety case. This dashboard is observation-only.")
 
 with st.expander("Dataset format and methodology"):
     st.code("timestamp,road,vehicles,speed_kmh,occupancy_pct\\n2026-01-01 08:00:00,North Gate,42,24.5,78",language="csv")
