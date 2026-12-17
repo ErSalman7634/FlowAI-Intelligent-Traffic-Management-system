@@ -73,6 +73,41 @@ class ShadowMonitorTests(unittest.TestCase):
         self.assertTrue((summary["MAE"] >= 0).all())
         self.assertTrue(np.isfinite(summary["RMSE"]).all())
 
+    def test_timezone_aware_observations_match_naive_forecast_ledger(self):
+        history = traffic_frame()
+        models, _, _, _ = train_model(history)
+        ledger = make_shadow_forecasts(history, models)
+        actual_rows = []
+        for _, forecast_row in ledger.iterrows():
+            actual_rows.append([
+                pd.Timestamp(forecast_row["target_timestamp"]).tz_localize("UTC"),
+                forecast_row["road"], 35, 40.0, 45.0,
+            ])
+        actuals = pd.DataFrame(actual_rows, columns=[
+            "timestamp", "road", "vehicles", "speed_kmh", "occupancy_pct"
+        ])
+        scored, summary = score_shadow_observations(ledger, actuals)
+        self.assertEqual(int(scored["actual_vehicles"].notna().sum()), 2)
+        self.assertEqual(len(summary), 2)
+
+    def test_rejects_duplicate_forecast_ledger_entries(self):
+        history = traffic_frame()
+        models, _, _, _ = train_model(history)
+        ledger = make_shadow_forecasts(history, models)
+        duplicate_ledger = pd.concat([ledger, ledger.iloc[[0]]], ignore_index=True)
+        actuals = traffic_frame(periods=1)
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            score_shadow_observations(duplicate_ledger, actuals)
+
+    def test_rejects_negative_forecast_values(self):
+        history = traffic_frame()
+        models, _, _, _ = train_model(history)
+        ledger = make_shadow_forecasts(history, models)
+        ledger.loc[0, "predicted_vehicles"] = -1
+        actuals = traffic_frame(periods=1)
+        with self.assertRaisesRegex(ValueError, "finite, non-negative"):
+            score_shadow_observations(ledger, actuals)
+
     def test_no_match_when_actual_timestamp_outside_tolerance(self):
         history = traffic_frame()
         models, _, _, _ = train_model(history)
