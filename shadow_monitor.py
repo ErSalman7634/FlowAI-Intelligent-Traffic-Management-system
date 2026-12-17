@@ -107,9 +107,28 @@ def score_shadow_observations(
         raise ValueError("Forecast ledger contains invalid target timestamps.")
     actuals["timestamp"] = pd.to_datetime(actuals["timestamp"], utc=True)
     scored["issued_at"] = pd.to_datetime(scored["issued_at"], utc=True, errors="coerce")
-    scored["actual_vehicles"] = np.nan
-    scored["actual_timestamp"] = pd.Series(pd.NaT, index=scored.index, dtype="datetime64[ns, UTC]")
+    # Keep previous observations when a later upload does not contain a match.
+    # Streamlit stores this scored ledger in session state, so resetting these
+    # columns here would silently erase earlier monitoring results.
+    if "actual_vehicles" not in scored.columns:
+        scored["actual_vehicles"] = np.nan
+    else:
+        scored["actual_vehicles"] = pd.to_numeric(
+            scored["actual_vehicles"], errors="coerce"
+        )
+    if "actual_timestamp" not in scored.columns:
+        scored["actual_timestamp"] = pd.Series(
+            pd.NaT, index=scored.index, dtype="datetime64[ns, UTC]"
+        )
+    else:
+        scored["actual_timestamp"] = pd.to_datetime(
+            scored["actual_timestamp"], utc=True, errors="coerce"
+        )
+
     tolerance = pd.Timedelta(minutes=tolerance_minutes)
+    scored["predicted_vehicles"] = pd.to_numeric(
+        scored["predicted_vehicles"], errors="raise"
+    )
 
     for index, prediction in scored.iterrows():
         candidates = actuals[actuals["road"] == prediction["road"]].copy()
