@@ -90,6 +90,32 @@ class ShadowMonitorTests(unittest.TestCase):
         self.assertEqual(int(scored["actual_vehicles"].notna().sum()), 2)
         self.assertEqual(len(summary), 2)
 
+    def test_later_unmatched_batch_preserves_previous_scores(self):
+        history = traffic_frame()
+        models, _, _, _ = train_model(history)
+        ledger = make_shadow_forecasts(history, models)
+        actual_rows = []
+        for _, forecast_row in ledger.iterrows():
+            actual_rows.append([
+                forecast_row["target_timestamp"], forecast_row["road"],
+                35, 40.0, 45.0,
+            ])
+        matching = pd.DataFrame(actual_rows, columns=[
+            "timestamp", "road", "vehicles", "speed_kmh", "occupancy_pct"
+        ])
+        scored, first_summary = score_shadow_observations(ledger, matching)
+        self.assertEqual(int(scored["actual_vehicles"].notna().sum()), 2)
+        self.assertEqual(len(first_summary), 2)
+
+        # A subsequent upload for the same road but a distant timestamp has
+        # no matching target; it must not erase the earlier successful scores.
+        later = traffic_frame(periods=1)
+        later["timestamp"] = pd.Timestamp("2026-01-03 12:00")
+        rescored, second_summary = score_shadow_observations(scored, later)
+        self.assertEqual(int(rescored["actual_vehicles"].notna().sum()), 2)
+        self.assertEqual(int(rescored["actual_timestamp"].notna().sum()), 2)
+        self.assertEqual(len(second_summary), 2)
+
     def test_rejects_duplicate_forecast_ledger_entries(self):
         history = traffic_frame()
         models, _, _, _ = train_model(history)
